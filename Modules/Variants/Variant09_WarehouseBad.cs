@@ -1,46 +1,64 @@
-namespace ReviewSamples.Modules.Variants;
-
-public class Variant09_Product
+namespace ReviewSamples.Modules.Variants.Fixed
 {
-    public string Code;
-    public string N;
-    public int Q;
-}
-
-public class Variant09_WarehouseBad
-{
-    private List<Variant09_Product> products = new();
-
-    public string Receive(Variant09_Product p, int q)
+    public class WarehouseManager
     {
-        for (int i = 0; i < products.Count; i++)
+        private readonly Dictionary<string, int> _stock = new Dictionary<string, int>();
+
+        private void UpdateStock(string productName, int quantity)
         {
-            if (products[i].Code == p.Code)
-            {
-                products[i].Q = products[i].Q + q;
-                Console.WriteLine("Received " + q + " of " + p.N);
-                return "ok";
-            }
+            
+            if (string.IsNullOrWhiteSpace(productName))
+                throw new ArgumentException("Название товара не может быть пустым.", nameof(productName));
+
+            if (quantity == 0)
+                return;
+
+            if (quantity < 0 && _stock.TryGetValue(productName, out int currentQty) && currentQty + quantity < 0)
+                throw new InvalidOperationException($"Недостаточно товара '{productName}' на складе.");
+
+            _stock[productName] = _stock.TryGetValue(productName, out int current) ? current + quantity : quantity;
         }
 
-        p.Q = q;
-        products.Add(p);
-        Console.WriteLine("Received " + q + " of " + p.N);
-        return "ok";
+        // Приход товара
+        public void Add(string productName, int quantity)
+        {
+            
+            if (quantity <= 0)
+                throw new ArgumentException("Количество для добавления должно быть больше нуля.", nameof(quantity));
+
+            UpdateStock(productName, quantity);
+        }
+
+        // Расход товара. 
+        public bool Remove(string productName, int quantity)
+        {
+            
+            if (quantity <= 0)
+                throw new ArgumentException("Количество для списания должно быть больше нуля.", nameof(quantity));
+
+            if (!_stock.ContainsKey(productName) || _stock[productName] < quantity)
+                return false; 
+
+            UpdateStock(productName, -quantity);
+            return true;
+        }
+
+        // Метод для получения копии данных
+        public IReadOnlyDictionary<string, int> GetCurrentStock()
+        {
+            return new Dictionary<string, int>(_stock);
+        }
     }
 
-    public string Issue(Variant09_Product p, int q)
+    public static class StockPrinter
     {
-        for (int i = 0; i < products.Count; i++)
+        public static void PrintStock(IReadOnlyDictionary<string, int> stock)
         {
-            if (products[i].Code == p.Code)
+            Console.WriteLine("--- Stock ---");
+            foreach (var pair in stock)
             {
-                products[i].Q = products[i].Q - q;
-                Console.WriteLine("Issued " + q + " of " + p.N);
-                return "ok";
+                Console.WriteLine($"{pair.Key}: {pair.Value}");
             }
         }
-
-        return "bad";
     }
 }
